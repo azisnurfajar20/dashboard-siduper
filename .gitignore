@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+server/private/
+credentials/
+*service-account*.json
+dashboard-siduper-510104-f338298a23b0.json
+*.log

@@ -1,0 +1,59 @@
+{
+  "name": "siduper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c blue,yellow \"node --watch server/index.mjs\" \"vite\"",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "dev:api": "node --watch server/index.mjs",
+    "start": "node server/index.mjs",
+    "create-user": "node scripts/create-user.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:tracking": "node --experimental-transform-types --test scripts/tracking.test.mjs"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fontsource/dm-sans": "5.3.0",
+    "@fontsource/epilogue": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@iconify-icons/clarity": "^2.0.0",
+    "@iconify-icons/gravity-ui": "^2.0.3",
+    "@iconify-icons/material-symbols": "^2.0.12",
+    "@iconify-icons/material-symbols-light": "^2.0.13",
+    "@iconify-icons/mdi": "^2.0.0",
+    "@iconify-icons/ph": "^2.0.0",
+    "@iconify/react": "^5.2.1",
+    "@mui/material": "^5.18.0",
+    "@mui/x-data-grid": "^7.29.13",
+    "bootstrap": "5.3.8",
+    "concurrently": "^10.1.0",
+    "dotenv": "^18.0.10",
+    "echarts": "^6.1.0",
+    "echarts-for-react": "^3.1.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "google-auth-library": "^11.4.0",
+    "helmet": "^9.0.0",
+    "lucide-react": "1.61.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "^7.18.7",
+    "session-file-store": "^1.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "^5.9.3",
+    "vite": "8.3.5"
+  }
+}
