@@ -1,24 +1,24 @@
-import { Alert, Box, Button, CircularProgress, Container, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, CircularProgress, Container, FormControlLabel, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { matchPath, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import LogoHeader from 'layouts/main-layout/sidebar/LogoHeader';
 import PasswordTextField from 'components/common/PasswordTextField';
 import PageLoader from 'components/loading/PageLoader';
-import sitemap from 'routes/sitemap';
+import { allowsRoute, landing } from 'siduper/access';
 import paths from 'routes/paths';
 import { useWorkspace } from 'siduper/Workspace';
 
 const SignIn = () => {
-  const { user, checking, login, authError } = useWorkspace();
+  const { user, provider, checking, login, authError } = useWorkspace();
   const location = useLocation();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState('');
   const requested = location.state?.from;
   const isAllowed = typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//') &&
-    (sitemap.some(item => item.path === requested) || Boolean(matchPath(paths.studentProfile, requested)));
-  const from = isAllowed ? requested : '/';
+    allowsRoute(user, requested);
+  const from = isAllowed ? requested : landing(user);
   const requestedSearch = location.state?.search;
   const search = isAllowed && typeof requestedSearch === 'string' && requestedSearch.startsWith('?') ? requestedSearch : '';
   if (checking) return <PageLoader role="status" aria-label="Memeriksa sesi SIDUPER" />;
@@ -32,7 +32,7 @@ const SignIn = () => {
     setBusy(true);
     setError('');
     try {
-      await login(String(form.get('email') ?? ''), String(form.get('password') ?? ''));
+      await login(String(form.get('username') ?? ''), String(form.get('password') ?? ''), form.get('remember') === 'on');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Login gagal.');
     } finally {
@@ -49,8 +49,15 @@ const SignIn = () => {
         <Typography variant="subtitle2" sx={{ mt: 1 }}>Gunakan akun internal untuk mengakses data siswa.</Typography>
         <Box component="form" sx={{ mt: 3 }} onSubmit={handleSubmit} aria-busy={busy}>
           <Stack spacing={2.5}>
-            <TextField label="Email" name="email" type="email" autoComplete="username" fullWidth required disabled={busy} />
+            <TextField label={provider === 'supabase' ? 'Username' : 'Email'} name="username"
+              type={provider === 'supabase' ? 'text' : 'email'} autoComplete="username" fullWidth required disabled={busy} />
             <PasswordTextField label="Kata sandi" name="password" autoComplete="current-password" fullWidth required disabled={busy} />
+            {provider === 'supabase' && (
+              <Stack direction="row" flexWrap="wrap" alignItems="center" justifyContent="space-between">
+                <FormControlLabel control={<Checkbox name="remember" disabled={busy} />} label="Ingat saya" />
+                <Button component={Link} to={paths.forgot}>Lupa kata sandi</Button>
+              </Stack>
+            )}
             {(error || authError) && <Alert severity="error">{error || authError}</Alert>}
             <Button type="submit" size="large" variant="contained" fullWidth disabled={busy}
               startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>

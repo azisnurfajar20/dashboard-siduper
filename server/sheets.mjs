@@ -185,6 +185,28 @@ export function createSheetsService({ spreadsheetId, credentialFile, credentials
     return matches[0];
   }
 
+  async function readProfilePhoto(expected, headerCount) {
+    const tab = 'Data Siswa Duper';
+    const row = expected.rowNumber;
+    if (!Number.isSafeInteger(row) || row < 2 || !Number.isInteger(headerCount) || headerCount < 1 || headerCount > 702) return '';
+
+    const lastColumn = columnName(headerCount);
+    const url = new URL(base);
+    url.searchParams.append('ranges', "'" + tab + "'!A1:" + lastColumn + '1');
+    url.searchParams.append('ranges', "'" + tab + "'!A" + row + ':' + lastColumn + row);
+    url.searchParams.set('fields', 'sheets(data(startRow,rowData(values(formattedValue,hyperlink))))');
+    const api = await client();
+    const { data } = await api.request({ url: url.href, method: 'GET', retry: false, timeout: 8000 });
+    const [header, record] = [0, row - 1].map(index => data?.sheets?.[0]?.data?.find(grid => (grid.startRow ?? 0) === index)?.rowData?.[0]?.values ?? []);
+    const headers = header.map(cell => trimHeader(cell.formattedValue));
+    validateHeaders(tab, headers);
+    const matches = ['No', 'No. Induk', 'Nama Siswa'].every(key =>
+      keyText(record[headers.indexOf(key)]?.formattedValue) === keyText(expected[key]));
+    if (!matches) return '';
+    const cell = record[headers.indexOf('Foto')];
+    return cell?.hyperlink || cell?.formattedValue || '';
+  }
+
   function normalizeInput(headers, data, currentRow = [], { allowNo = false } = {}) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw appError(400, 'INVALID_BODY');
     const allowed = new Set(headers);
@@ -337,5 +359,5 @@ export function createSheetsService({ spreadsheetId, credentialFile, credentials
     return { connection: cache ? 'connected' : 'error', lastAttemptAt, lastSuccessAt, lastError };
   }
 
-  return { sync, status, createRecord, updateRecord, deleteRecord, get cache() { return cache; } };
+  return { sync, status, readProfilePhoto, createRecord, updateRecord, deleteRecord, get cache() { return cache; } };
 }

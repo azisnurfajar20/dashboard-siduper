@@ -9,6 +9,7 @@ import { studentProfilePath } from 'routes/paths';
 import { cell, checklist, choices, documentLink, groupBy, processTabs, relationshipField, rowsOf, tableColumns, tabs } from './data';
 import type { SheetData, SheetRow, Tab } from './data';
 import { useWorkspace } from './Workspace';
+import { canUse, tabPermission } from './access';
 import { EmptyState, PageHeading, Panel, RecordGrid, RefreshButton, StatusBadge } from './Ui';
 import { useTracking } from './tracking/useTracking';
 
@@ -44,7 +45,10 @@ function availableStudents(data: SheetData, tab: Tab, linkField: string): Studen
 export function SheetTable({ tab, canManage = false, records, title = tab, description }: {
   tab: Tab; canManage?: boolean; records?: SheetRow[]; title?: string; description?: string;
 }) {
-  const { data, loading, sourceError, query, setQuery } = useWorkspace();
+  const { user, data, loading, sourceError, query, setQuery } = useWorkspace();
+  const canCreate = canManage && canUse(user, tabPermission[tab], 'create');
+  const canUpdate = canManage && canUse(user, tabPermission[tab], 'update');
+  const canDelete = canManage && canUse(user, tabPermission[tab], 'delete');
   const [target, setTarget] = useState<DialogTarget | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const source = records ?? rowsOf(data, tab);
@@ -78,32 +82,32 @@ export function SheetTable({ tab, canManage = false, records, title = tab, descr
         return <RecordValue field={field} value={value} />;
       },
     }));
-    if (canManage) fields.splice(1, 0, {
+    if (canUpdate || canDelete) fields.splice(1, 0, {
       field: 'actions', headerName: 'Aksi', width: 108, sortable: false, filterable: false, align: 'center', headerAlign: 'center',
       renderCell: ({ row, hasFocus }) => (
         <Stack direction="row" alignItems="center" height="100%">
-          <Tooltip title="Ubah"><IconButton size="medium" aria-label={'Ubah ' + (cell(row, 'Nama Siswa') || 'catatan')}
+          {canUpdate && <Tooltip title="Ubah"><IconButton size="medium" aria-label={'Ubah ' + (cell(row, 'Nama Siswa') || 'catatan')}
             tabIndex={hasFocus ? 0 : -1} onClick={() => setTarget({ kind: 'edit', record: row })}>
             <IconifyIcon icon="mdi:pencil-outline" fontSize={20} />
-          </IconButton></Tooltip>
-          <Tooltip title="Hapus"><IconButton size="medium" aria-label={'Hapus ' + (cell(row, 'Nama Siswa') || 'catatan')}
+          </IconButton></Tooltip>}
+          {canDelete && <Tooltip title="Hapus"><IconButton size="medium" aria-label={'Hapus ' + (cell(row, 'Nama Siswa') || 'catatan')}
             tabIndex={hasFocus ? 0 : -1} color="error" onClick={() => setTarget({ kind: 'delete', record: row })}>
             <IconifyIcon icon="mdi:trash-can-outline" fontSize={20} />
-          </IconButton></Tooltip>
+          </IconButton></Tooltip>}
         </Stack>
       ),
     });
     return fields;
-  }, [canManage, linkField, visibleFields]);
+  }, [canUpdate, canDelete, linkField, visibleFields]);
 
   const noAvailableStudent = Boolean(linkField && headers.length && !students.length);
   const canAdd = Boolean(headers.length) && !noAvailableStudent;
   const addHint = useId();
   return (
     <Panel title={title} description={description ?? `${source.length} catatan`}
-      action={canManage && <Button variant="contained" disabled={!canAdd || loading} aria-describedby={noAvailableStudent ? addHint : undefined} startIcon={<IconifyIcon icon="mdi:plus" />}
+      action={canCreate && <Button variant="contained" disabled={!canAdd || loading} aria-describedby={noAvailableStudent ? addHint : undefined} startIcon={<IconifyIcon icon="mdi:plus" />}
         onClick={() => setTarget({ kind: 'add' })}>Tambah catatan</Button>}>
-      {canManage && noAvailableStudent && <Typography id={addHint} variant="subtitle2" sx={{ mb: 2 }}>
+      {canCreate && noAvailableStudent && <Typography id={addHint} variant="subtitle2" sx={{ mb: 2 }}>
         Belum ada profil siswa yang bisa ditambahkan ke proses ini.
       </Typography>}
       {canManage && (
@@ -135,7 +139,7 @@ export function FilterSelect({ label, value, options, onChange, allLabel = 'Semu
 }
 
 function RecordDialog({ tab, target, students, onClose }: { tab: Tab; target: DialogTarget; students: StudentOption[]; onClose: () => void }) {
-  const { data, mutate } = useWorkspace();
+  const { user, data, mutate } = useWorkspace();
   const { bySourceRow } = useTracking();
   const record = 'record' in target ? target.record : undefined;
   const profileId = record ? bySourceRow.get(`${tab}:${record.rowNumber}`)?.id : '';
@@ -216,7 +220,7 @@ function RecordDialog({ tab, target, students, onClose }: { tab: Tab; target: Di
         </Box>
       </DialogContent>
       <DialogActions>
-        {details && profileId && <Button component={RouterLink} to={studentProfilePath(profileId)}>Profil 360°</Button>}
+        {details && profileId && canUse(user, 'tracking') && <Button component={RouterLink} to={studentProfilePath(profileId)}>Profil 360°</Button>}
         <Button type="button" onClick={onClose} disabled={busy}>{details ? 'Tutup' : 'Batal'}</Button>
         {!details && <Button type="submit" form={formId} disabled={busy || !canChooseStudent || (isProcess && target.kind === 'add' && !selectedKey)}
           variant="contained" color={deleting ? 'error' : 'primary'} startIcon={busy ? <CircularProgress color="inherit" size={16} /> : undefined}>

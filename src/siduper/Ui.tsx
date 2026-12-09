@@ -2,16 +2,26 @@ import { Box, Breadcrumbs, Button, Chip, CircularProgress, Link, Paper, Skeleton
 import { DataGrid } from '@mui/x-data-grid';
 import type { GridColDef, GridValidRowModel } from '@mui/x-data-grid';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, matchPath, useLocation } from 'react-router-dom';
 import IconifyIcon from 'components/base/IconifyIcon';
 import CustomPagination from 'components/common/CustomPagination';
+import { findNavigationItem, groupFor, navigationGroups } from 'routes/sitemap';
+import { landing } from './access';
+import { useWorkspace } from './Workspace';
 
 export function PageHeading({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+  const { user } = useWorkspace();
+  const { pathname } = useLocation();
+  const item = findNavigationItem(pathname);
+  const group = item && navigationGroups.find(section => section.id === groupFor(item, user?.role));
+  const detail = item?.detailPath && matchPath(item.detailPath, pathname);
   return (
     <Stack spacing={1.5} sx={{ mb: 3 }}>
       <Breadcrumbs aria-label="Breadcrumb">
-        <Link component={RouterLink} to="/" underline="hover">SIDUPER</Link>
-        <Typography component="span" aria-current="page" variant="subtitle2" color="primary.darker">{title}</Typography>
+        <Link component={RouterLink} to={landing(user)} underline="hover">SIDUPER</Link>
+        {group && <Typography component="span" variant="subtitle2" color="text.secondary">{group.name}</Typography>}
+        {detail && item && <Link component={RouterLink} to={item.path} underline="hover">{item.name}</Link>}
+        <Typography component="span" aria-current="page" variant="subtitle2" color="primary.darker">{detail ? title : item?.name ?? title}</Typography>
       </Breadcrumbs>
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
         <Box sx={{ minWidth: 0 }}>

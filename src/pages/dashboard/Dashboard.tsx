@@ -9,6 +9,7 @@ import { choices } from 'siduper/data';
 import { FilterSelect } from 'siduper/Operations';
 import { EmptyState, PageHeading, Panel, RefreshButton } from 'siduper/Ui';
 import { useWorkspace } from 'siduper/Workspace';
+import { canUse } from 'siduper/access';
 import { journeyDistribution, selectStudents, statusDistribution } from 'siduper/tracking/filters';
 import type { Filter } from 'siduper/tracking/filters';
 import { noData, normalize, stages } from 'siduper/tracking/model';
@@ -58,26 +59,35 @@ function metricsFor(students: TrackedStudent[], hasData: boolean): Metric[] {
 }
 
 function Bars({ items, total, go, clearSearch, loading }: {
-  items: Bar[]; total: number; go: (params: Params) => string; clearSearch: () => void; loading: boolean;
+  items: Bar[]; total: number; go?: (params: Params) => string; clearSearch: () => void; loading: boolean;
 }) {
   if (loading) return <Skeleton variant="rounded" height={96} />;
   if (!items.length) return <Typography variant="subtitle2" color="text.secondary">Belum ada data pada pilihan ini.</Typography>;
   return <Stack spacing={0.5}>
-    {items.map(item => (
-      <ButtonBase component={Link} key={item.label} to={go(item.filter)} onClick={clearSearch}
-        sx={{ display: 'block', textAlign: 'left', px: 1, py: 0.75, borderRadius: 1, '&:hover': { bgcolor: 'primary.lighter' } }}>
+    {items.map(item => {
+      const contents = <>
         <Stack direction="row" alignItems="baseline" justifyContent="space-between" gap={1.5} sx={{ mb: 0.5 }}>
           <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{item.label}</Typography>
           <Typography variant="subtitle2" fontWeight={600}>{number(item.count)}</Typography>
         </Stack>
         <LinearProgress variant="determinate" value={total ? 100 * item.count / total : 0} aria-hidden="true" sx={{ borderRadius: 4 }} />
-      </ButtonBase>
-    ))}
+      </>;
+      return go ? (
+        <ButtonBase component={Link} key={item.label} to={go(item.filter)} onClick={clearSearch}
+          sx={{ display: 'block', textAlign: 'left', px: 1, py: 0.75, borderRadius: 1, '&:hover': { bgcolor: 'primary.lighter' } }}>
+          {contents}
+        </ButtonBase>
+      ) : <Box key={item.label} sx={{ px: 1, py: 0.75 }}>{contents}</Box>;
+    })}
   </Stack>;
 }
 
 export default function Dashboard() {
-  const { data, loading, load, sourceError, setQuery } = useWorkspace();
+  const { user, data, loading, load, sourceError, setQuery } = useWorkspace();
+  const teacher = user?.role === 'TEACHER';
+  const tracking = canUse(user, 'tracking');
+  const finance = canUse(user, 'students') && !teacher;
+  const attention = canUse(user, 'attention');
   const { students } = useTracking();
   const [year, setYear] = useState('');
   const [batch, setBatch] = useState('');
@@ -118,7 +128,7 @@ export default function Dashboard() {
   const complete = docs.find(item => item.label === 'Lengkap')?.count ?? 0;
 
   return <>
-    <PageHeading title="Ringkasan" description="Pantau perjalanan siswa dan buka daftar yang memerlukan perhatian."
+    <PageHeading title={teacher ? 'School Dashboard' : 'Ringkasan'} description={teacher ? user.schoolName : 'Pantau perjalanan siswa sesuai akses Anda.'}
       action={<RefreshButton busy={loading} onRefresh={() => void load(true)} />} />
     {sourceError && !data.fetchedAt ? <Panel title="Monitoring siswa"><EmptyState title="Data monitoring belum dapat dimuat" /></Panel> : (
       <Stack spacing={3}>
@@ -129,10 +139,11 @@ export default function Dashboard() {
           {(year || batch) && <Button sx={{ justifySelf: 'start' }} onClick={() => { setYear(''); setBatch(''); }}>Reset filter</Button>}
         </Box>
         <Panel title="Ringkasan perkembangan" action={
-          <Button component={Link} to={go({})} onClick={clearSearch} variant="outlined">Buka Student Tracking</Button>
+          tracking && <Button component={Link} to={go({})} onClick={clearSearch} variant="outlined">Buka Student Tracking</Button>
         }>
           <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' } }}>
-            {metrics.map(item => item.filter && data.fetchedAt ? (
+            {metrics.filter(item => (finance || !item.filter?.finance) && (attention || !item.filter?.attention))
+              .map(item => tracking && item.filter && data.fetchedAt ? (
               <ButtonBase key={item.label} component={Link} to={go(item.filter)} onClick={clearSearch}
                 sx={{ display: 'block', textAlign: 'left', borderRadius: 4, '&:hover .MuiCard-root': { boxShadow: 2 } }}>
                 <SaleCard item={item} loading={initialLoading} />
@@ -146,7 +157,7 @@ export default function Dashboard() {
             <Stack spacing={1.5}>
               <FilterSelect label="Tahap" value={stages[stage]} options={Object.values(stages)} allLabel={null}
                 onChange={value => setStage(stageKeys.find(key => stages[key] === value) ?? 'education')} />
-              <Bars items={journey} total={current.length} go={go} clearSearch={clearSearch} loading={initialLoading} />
+              <Bars items={journey} total={current.length} go={tracking ? go : undefined} clearSearch={clearSearch} loading={initialLoading} />
             </Stack>
           </Panel>
           <Panel title="Kelengkapan dokumen" description="Rasio dihitung dari profil dengan status Lengkap atau Belum Lengkap.">
@@ -156,36 +167,36 @@ export default function Dashboard() {
                 <Typography component="span" variant="subtitle2" sx={{ ml: 1 }}>{number(complete)} dari {number(documented)} profil</Typography>
               </Typography>
             )}
-            <Bars items={docs} total={current.length} go={go} clearSearch={clearSearch} loading={initialLoading} />
+            <Bars items={docs} total={current.length} go={tracking ? go : undefined} clearSearch={clearSearch} loading={initialLoading} />
           </Panel>
-          {distributions.map(chart => (
+          {distributions.filter(chart => finance || chart.key !== 'finance').map(chart => (
             <Panel key={chart.key} title={chart.title} description={chart.counts.length > 6 ? '6 kategori terbanyak' : undefined}>
               <Bars items={chart.counts.slice(0, 6).map(item => ({ ...item, filter: { [chart.key]: item.label } }))}
-                total={chart.total} go={go} clearSearch={clearSearch} loading={initialLoading} />
-              {chart.counts.length > 6 && <Button size="small" component={Link} to={go({})} onClick={clearSearch}>Lihat semua di daftar</Button>}
+                total={chart.total} go={tracking ? go : undefined} clearSearch={clearSearch} loading={initialLoading} />
+              {tracking && chart.counts.length > 6 && <Button size="small" component={Link} to={go({})} onClick={clearSearch}>Lihat semua di daftar</Button>}
             </Panel>
           ))}
           <Panel title="Distribusi kesiapan">
             <Stack spacing={1.5}>
               <FilterSelect label="Kesiapan untuk" value={target === 'readinessOjt' ? 'OJT' : 'Placement'} options={['OJT', 'Placement']} allLabel={null}
                 onChange={value => setTarget(value === 'Placement' ? 'readinessPlacement' : 'readinessOjt')} />
-              <Bars items={readiness} total={current.length} go={go} clearSearch={clearSearch} loading={initialLoading} />
+              <Bars items={readiness} total={current.length} go={tracking ? go : undefined} clearSearch={clearSearch} loading={initialLoading} />
               <Typography variant="subtitle2" color="text.secondary">Tanpa status atau aturan yang terkonfirmasi, kesiapan ditampilkan sebagai belum diketahui.</Typography>
             </Stack>
           </Panel>
           <Panel title="Siswa per tahun">
             {initialLoading ? <Skeleton variant="rounded" height={180} /> : yearSeries.length ? <>
-              <TotalRevenueChart title="Profil siswa per tahun" data={yearSeries} onSelect={selectYear} />
-              <Stack direction="row" gap={0.5} flexWrap="wrap">
+              <TotalRevenueChart title="Profil siswa per tahun" data={yearSeries} onSelect={tracking ? selectYear : undefined} />
+              {tracking && <Stack direction="row" gap={0.5} flexWrap="wrap">
                 {yearSeries.map(([value]) => <Button size="small" component={Link} key={value} to={go({ year: value })} onClick={clearSearch}>{value}</Button>)}
-              </Stack>
+              </Stack>}
             </> : <Typography variant="subtitle2">Belum ada data tahun pada pilihan ini.</Typography>}
           </Panel>
-          <Panel title="Tindak lanjut siswa" action={
+          {attention && <Panel title="Tindak lanjut siswa" action={
             <Button component={Link} to={{ pathname: paths.attention, search: new URLSearchParams(scope).toString() }} onClick={clearSearch}>Lihat daftar</Button>
           }>
             <Alert severity="info">Urutan tindak lanjut memakai tanggal kedaluwarsa yang jelas, verifikasi data, dan status tercatat. Temuan ini membantu peninjauan operasional.</Alert>
-          </Panel>
+          </Panel>}
         </Box>
       </Stack>
     )}

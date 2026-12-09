@@ -10,6 +10,7 @@ import paths, { studentProfilePath } from 'routes/paths';
 import { FilterSelect } from '../Operations';
 import { EmptyState, PageHeading, Panel, RecordGrid, StatusBadge } from '../Ui';
 import { useWorkspace } from '../Workspace';
+import { canUse } from '../access';
 import { filterKeys, filterOptions, filters, isStage, selectedIssues, selectStudents } from './filters';
 import { issueLabels, noData, priorities, stages, stageStates } from './model';
 import type { StageState, TrackedStudent } from './model';
@@ -74,12 +75,15 @@ const columns: GridColDef<TrackingRow>[] = [
 ];
 
 export default function TrackingList({ view = 'tracking' }: { view?: View }) {
-  const { loading, data, sourceError, query, setQuery } = useWorkspace();
+  const { user, loading, data, sourceError, query, setQuery, authorizeExport } = useWorkspace();
   const { students, audit } = useTracking();
+  const teacher = user?.role === 'TEACHER';
+  const profileLinks = canUse(user, 'tracking');
+  const availableReports = teacher ? reportKeys.filter(key => key !== 'finance' && key !== 'attention') : reportKeys;
   const [params, setParams] = useSearchParams();
   const { pathname, search } = useLocation();
   const requested = params.get('report') as Report | null;
-  const report = requested && reportKeys.includes(requested) ? requested : 'individual';
+  const report = requested && availableReports.includes(requested) ? requested : 'individual';
   const variant = view === 'reports' ? report : view;
   const focusedAttention = variant === 'attention';
   const eligible = useMemo(() => focusedAttention ? students.filter(student => student.attention.length > 0) : students, [focusedAttention, students]);
@@ -104,7 +108,7 @@ export default function TrackingList({ view = 'tracking' }: { view?: View }) {
   const gridColumns = useMemo<GridColDef<TrackingRow>[]>(() => [
     {
       field: 'name', headerName: 'Nama siswa', minWidth: 185, flex: 1.2,
-      renderCell: ({ row, hasFocus }) => row.profileId ? (
+      renderCell: ({ row, hasFocus }) => row.profileId && profileLinks ? (
         <Button component={Link} to={studentProfilePath(row.profileId)} state={{ returnPath: pathname, returnSearch: search }}
           aria-label={`${row.name || 'Lihat profil'} · ${row.no ? 'No ' + row.no : 'No. Induk ' + row.enrollment}`}
           size="small" tabIndex={hasFocus ? 0 : -1} sx={{ maxWidth: '100%', minWidth: 0, px: 0 }}>
@@ -112,8 +116,9 @@ export default function TrackingList({ view = 'tracking' }: { view?: View }) {
         </Button>
       ) : <Typography variant="body2" title="Profil belum memiliki kunci unik">{row.name || noData}</Typography>,
     },
-    ...tableColumns[variant].flatMap(field => columns.filter(column => column.field === field)),
-  ], [variant, pathname, search]);
+    ...tableColumns[variant].filter(field => !teacher || !['finance','enrollment','issue'].includes(field))
+      .flatMap(field => columns.filter(column => column.field === field)),
+  ], [variant, pathname, search, teacher, profileLinks]);
 
   function changeFilter(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -128,7 +133,7 @@ export default function TrackingList({ view = 'tracking' }: { view?: View }) {
   }
 
   const initialLoading = loading && !data.fetchedAt;
-  const canExport = view === 'reports' && report !== 'individual' && filtered.length > 0 && !loading && !sourceError;
+  const canExport = canUse(user, 'reports', 'export') && view === 'reports' && report !== 'individual' && filtered.length > 0 && !loading && !sourceError;
   const label = view === 'reports' ? 'Rekap per siswa' : 'Daftar siswa';
   const allowedFilters = view === 'tracking' && !params.get('attention')
     ? filterKeys.filter(key => key !== 'priority')
@@ -136,18 +141,20 @@ export default function TrackingList({ view = 'tracking' }: { view?: View }) {
 
   return <>
     <PageHeading title={viewText[view][0]} description={viewText[view][1]}
-      action={view === 'tracking' ? <Button component={Link} to={paths.attention} variant="outlined">Buka tindak lanjut</Button> : undefined} />
+      action={view === 'tracking' && canUse(user, 'attention') ? <Button component={Link} to={paths.attention} variant="outlined">Buka tindak lanjut</Button> : undefined} />
     {focusedAttention && unresolved > 0 && (
       <Alert severity="warning" sx={{ mb: 3 }}>
         {unresolved} baris sumber ditahan dari penggabungan karena kunci kosong, ganda, atau nama berbeda.
       </Alert>
     )}
     <Panel title={label} description={data.fetchedAt ? `${filtered.length.toLocaleString('id-ID')} profil` : undefined}
-      action={canExport ? <Button variant="outlined" onClick={() => downloadReport(report, filtered)}>Ekspor CSV</Button> : undefined}>
+      action={canExport ? <Button variant="outlined" onClick={async () => {
+        if (await authorizeExport()) downloadReport(report, filtered);
+      }}>Ekspor CSV</Button> : undefined}>
       <Stack spacing={2} sx={{ mb: 2.5 }}>
         {view === 'reports' && (
-          <FilterSelect label="Jenis laporan" value={reports[report]} options={Object.values(reports)} allLabel={null}
-            onChange={value => changeFilter('report', reportKeys.find(key => reports[key] === value) ?? 'individual')} />
+          <FilterSelect label="Jenis laporan" value={reports[report]} options={availableReports.map(key => reports[key])} allLabel={null}
+            onChange={value => changeFilter('report', availableReports.find(key => reports[key] === value) ?? 'individual')} />
         )}
         <Search aria-label={view === 'reports' ? 'Cari pada laporan' : 'Cari pada daftar siswa'} value={query} onChange={event => setQuery(event.target.value)}
           placeholder="Cari nama, No, No. Induk, sekolah, angkatan, atau jurusan" />
@@ -168,7 +175,7 @@ export default function TrackingList({ view = 'tracking' }: { view?: View }) {
           </AccordionSummary>
           <AccordionDetails>
             <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' } }}>
-              {allowedFilters.map(key => <FilterSelect key={key}
+              {allowedFilters.filter(key => !teacher || !['finance', 'priority','school'].includes(key)).map(key => <FilterSelect key={key}
                 label={filters[key].label} options={options[key]} value={params.get(key) ?? ''}
                 onChange={value => changeFilter(key, value)} />)}
             </Box>

@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+credentials/
+server/private/
+*service-account*.json
+dashboard-siduper-510104-f338298a23b0.json
+dist/
+public/assets/
+server/frontend.generated.mjs

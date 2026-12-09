@@ -1,5 +1,7 @@
 node_modules/
 dist/
+public/assets/
+server/frontend.generated.mjs
 .env
 .env.*
 !.env.example

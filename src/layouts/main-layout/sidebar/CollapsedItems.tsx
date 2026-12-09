@@ -1,33 +1,34 @@
-import { Collapse, Link, List, ListItem, ListItemButton, ListItemText } from '@mui/material';
-import { useLocation } from 'react-router-dom';
-import { MenuItem } from 'routes/sitemap';
+import { Collapse, List, useMediaQuery } from '@mui/material';
+import type { MenuItem } from 'routes/sitemap';
+import NavItem from './NavItem';
 
-interface CollapsedItemProps {
+interface CollapsedItemsProps {
   items: MenuItem[];
+  activeId?: number;
   open: boolean;
+  compact: boolean;
+  onNavigate?: () => void;
 }
 
-const CollapsedItems = ({ items, open }: CollapsedItemProps) => {
-  const location = useLocation();
-
-  return (
-    <Collapse in={open} timeout="auto" unmountOnExit>
-      <List component="ul">
-        {items?.map((item) => (
-          <ListItem key={item.id} sx={{ py: 0, pl: 7, pr: 0 }}>
-            <ListItemButton
-              selected={location.pathname === item.path}
-              component={item.path ? Link : 'div'}
-              href={item.path}
-              sx={{ opacity: item.active ? 1 : 0.5, pl: 3, mt: 0.5 }}
-            >
-              <ListItemText primary={item.name} />
-            </ListItemButton>
-          </ListItem>
-        ))}
-      </List>
-    </Collapse>
+const CollapsedItems = ({ items, activeId, open, compact, onNavigate }: CollapsedItemsProps) => {
+  const activeIndex = items.findIndex(item => item.id === activeId);
+  const duration = useMediaQuery('(prefers-reduced-motion: reduce)') ? 0 : 170;
+  const renderList = (entries: MenuItem[]) => (
+    <List disablePadding>
+      {entries.map(item => <NavItem key={item.id} item={item} active={item.id === activeId}
+        compact={compact} onNavigate={onNavigate} />)}
+    </List>
   );
+  if (activeIndex === -1) {
+    return <Collapse in={open} timeout={duration} unmountOnExit>{renderList(items)}</Collapse>;
+  }
+  return <>
+    {activeIndex > 0 && <Collapse in={open} timeout={duration} unmountOnExit>{renderList(items.slice(0, activeIndex))}</Collapse>}
+    {renderList([items[activeIndex]])}
+    {activeIndex + 1 < items.length && (
+      <Collapse in={open} timeout={duration} unmountOnExit>{renderList(items.slice(activeIndex + 1))}</Collapse>
+    )}
+  </>;
 };
 
 export default CollapsedItems;

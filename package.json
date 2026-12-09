@@ -9,12 +9,15 @@
   "scripts": {
     "dev": "concurrently -k -n API,WEB -c blue,yellow \"node --watch server/index.mjs\" \"vite\"",
     "build": "npm run typecheck && vite build",
+    "build:vercel": "npm run build && node scripts/vercel-assets.mjs",
     "preview": "vite preview",
     "dev:api": "node --watch server/index.mjs",
     "start": "node server/index.mjs",
     "create-user": "node scripts/create-user.mjs",
     "typecheck": "tsc --noEmit",
-    "test:tracking": "node --experimental-transform-types --test scripts/tracking.test.mjs"
+    "test:tracking": "node --experimental-transform-types --test scripts/tracking.test.mjs",
+    "test:access": "node --test scripts/access.test.mjs",
+    "test:photo": "node --test scripts/student-photo.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

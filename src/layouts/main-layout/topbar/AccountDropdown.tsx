@@ -1,5 +1,7 @@
 import { Avatar, Box, Button, ListItemIcon, Menu, MenuItem, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import paths from 'routes/paths';
 import IconifyIcon from 'components/base/IconifyIcon';
 import { useWorkspace } from 'siduper/Workspace';
 
@@ -28,7 +30,11 @@ const AccountDropdown = () => {
         <Box sx={{ px: 2, py: 1, maxWidth: 260, overflowWrap: 'anywhere' }}>
           <Typography variant="h6">{user.name}</Typography>
           <Typography variant="body2">{user.email}</Typography>
+          {user.schoolName && <Typography variant="body2">{user.schoolName}</Typography>}
         </Box>
+        <MenuItem component={Link} to={paths.profile} onClick={() => setAnchor(null)}>
+          <ListItemIcon><IconifyIcon icon="mdi:account-outline" fontSize={20} /></ListItemIcon> Profil Saya
+        </MenuItem>
         <MenuItem onClick={() => { setAnchor(null); void logout(); }}>
           <ListItemIcon><IconifyIcon icon="mdi:logout" fontSize={20} /></ListItemIcon> Keluar
         </MenuItem>

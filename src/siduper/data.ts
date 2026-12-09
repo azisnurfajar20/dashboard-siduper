@@ -3,6 +3,13 @@ export interface User {
   name: string;
   email: string;
   role: string;
+  username?: string;
+  provider?: 'local' | 'supabase';
+  schoolId?: string;
+  schoolName?: string;
+  department?: string;
+  permissions?: Record<string, string[]>;
+  accessRevision?: string;
 }
 
 export interface SheetRow {
@@ -23,6 +30,8 @@ export interface SheetData {
   fetchedAt?: string;
   spreadsheetUrl?: string;
   status?: { connection: string; lastSuccessAt?: string; lastError?: string };
+  viewer?: User;
+  scopeRevision?: string;
 }
 
 export const tabs = {

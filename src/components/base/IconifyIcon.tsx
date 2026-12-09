@@ -20,6 +20,19 @@ import magnifier from '@iconify-icons/gravity-ui/magnifier';
 import notification from '@iconify-icons/clarity/notification-line';
 import visible from '@iconify-icons/material-symbols-light/visibility-outline-rounded';
 import hidden from '@iconify-icons/material-symbols-light/visibility-off-outline-rounded';
+import accountGroup from '@iconify-icons/mdi/account-group-outline';
+import briefcaseClock from '@iconify-icons/mdi/briefcase-clock-outline';
+import accountCog from '@iconify-icons/mdi/account-cog-outline';
+import school from '@iconify-icons/mdi/school-outline';
+import shieldKey from '@iconify-icons/mdi/shield-key-outline';
+import history from '@iconify-icons/mdi/history';
+import cog from '@iconify-icons/mdi/cog-outline';
+import account from '@iconify-icons/mdi/account-outline';
+import folderOpen from '@iconify-icons/mdi/folder-open-outline';
+import shieldAccount from '@iconify-icons/mdi/shield-account-outline';
+import chevronLeft from '@iconify-icons/mdi/chevron-left';
+import chevronRight from '@iconify-icons/mdi/chevron-right';
+import close from '@iconify-icons/mdi/close';
 
 const localIcons = {
   'mdi:account-school-outline': accountSchool,
@@ -41,6 +54,19 @@ const localIcons = {
   'clarity:notification-line': notification,
   'material-symbols-light:visibility-outline-rounded': visible,
   'material-symbols-light:visibility-off-outline-rounded': hidden,
+  'mdi:account-group-outline': accountGroup,
+  'mdi:briefcase-clock-outline': briefcaseClock,
+  'mdi:account-cog-outline': accountCog,
+  'mdi:school-outline': school,
+  'mdi:shield-key-outline': shieldKey,
+  'mdi:history': history,
+  'mdi:cog-outline': cog,
+  'mdi:account-outline': account,
+  'mdi:folder-open-outline': folderOpen,
+  'mdi:shield-account-outline': shieldAccount,
+  'mdi:chevron-left': chevronLeft,
+  'mdi:chevron-right': chevronRight,
+  'mdi:close': close,
 };
 
 const IconifyIcon = ({ icon, ...rest }: BoxProps & { icon: string }) => (

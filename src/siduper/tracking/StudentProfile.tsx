@@ -1,14 +1,17 @@
 import {
-  Alert, Avatar, Box, Button, Chip, Divider, GlobalStyles, LinearProgress, List, ListItem,
-  Stack, Typography,
+  Alert, Box, Button, Chip, Divider, GlobalStyles, LinearProgress, List, ListItem,
+  Skeleton, Stack, Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import paths from 'routes/paths';
-import { documentLink, tabs } from '../data';
+import IconifyIcon from 'components/base/IconifyIcon';
+import { api, documentLink, tabs } from '../data';
+import type { SheetData } from '../data';
+import { allowsRoute, canUse } from '../access';
 import { EmptyState, PageHeading, Panel, StatusBadge, TableLoading } from '../Ui';
 import { useWorkspace } from '../Workspace';
-import { expiryWindow, field, issueLabels, noData, stages, stageStates } from './model';
+import { buildTracking, expiryWindow, field, issueLabels, noData, stages, stageStates } from './model';
 import type { Stage, StageState, TrackedStudent } from './model';
 import { useTracking } from './useTracking';
 
@@ -37,59 +40,63 @@ function Details({ entries, optional = [] }: { entries: Entry[]; optional?: Entr
   );
 }
 
-function photoSource(raw: string) {
-  const href = documentLink(raw);
-  if (!href || !href.startsWith('https://')) return {};
-  const url = new URL(href);
-  if (url.hostname === 'drive.google.com') {
-    const id = url.pathname.match(/^\/file\/d\/([\w-]+)/)?.[1] ?? url.searchParams.get('id');
-    if (id && /^[\w-]{10,200}$/.test(id)) {
-      return { href, preview: 'https://drive.google.com/thumbnail?' + new URLSearchParams({ id, sz: 'w240' }) };
-    }
-  }
-  return { href, preview: /^lh\d+\.googleusercontent\.com$/.test(url.hostname) ? href : undefined };
+function StudentPhoto({ src, name }: { src?: string; name: string }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>(src ? 'loading' : 'unavailable');
+  return <Box sx={{
+    width: '100%', aspectRatio: '3 / 4', position: 'relative', overflow: 'hidden',
+    border: 1, borderColor: 'divider', borderRadius: '8px', bgcolor: 'primary.lighter',
+    display: 'grid', placeItems: 'center',
+  }}>
+    {state === 'loading' && <Skeleton variant="rectangular" animation="wave" aria-hidden="true"
+      sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />}
+    {state === 'unavailable' ? <Stack alignItems="center" spacing={0.4} sx={{ p: 0.75, textAlign: 'center', color: 'primary.darker' }}>
+      <IconifyIcon icon="mdi:account-outline" fontSize={30} />
+      <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>Foto tidak tersedia</Typography>
+    </Stack> : <Box component="img" src={src} alt={name ? `Foto ${name}` : 'Foto siswa'}
+      aria-hidden={state !== 'ready'} decoding="async" referrerPolicy="no-referrer"
+      onLoad={() => setState('ready')} onError={() => setState('unavailable')}
+      sx={{
+        position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain',
+        visibility: state === 'ready' ? 'visible' : 'hidden',
+      }} />}
+  </Box>;
 }
 
-function Identity({ student, canPrint }: { student: TrackedStudent; canPrint: boolean }) {
-  const photo = photoSource(field(student.profile, 'Foto'));
-  const [preview, setPreview] = useState(false);
-  const initials = student.name.split(/\s+/).slice(0, 2).map(word => word[0] ?? '').join('').toUpperCase();
-  const cohort = [student.program, student.year && `Angkatan ${student.year}`, student.batch && `Batch ${student.batch}`].filter(Boolean).join(' · ');
+function Identity({ student, onPrint, teacher, photoSrc }: {
+  student: TrackedStudent; onPrint?: () => void; teacher: boolean; photoSrc?: string;
+}) {
+  const entries: Entry[] = teacher
+    ? [['Asal sekolah', student.school]]
+    : [['Nomor siswa', student.no], ['No. Induk', student.enrollment]];
+  const optional: Entry[] = [['Program pendidikan', student.program], ['Angkatan', student.year], ['Batch', student.batch]];
   return <Panel title="Identitas siswa" action={
-    <Button data-no-print variant="outlined" disabled={!canPrint} onClick={() => window.print()}>
+    onPrint && <Button data-no-print variant="outlined" onClick={onPrint}>
       Cetak / simpan PDF
     </Button>
   }>
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>
-      <Avatar aria-hidden="true" src={preview ? photo.preview : undefined}
-        imgProps={{ referrerPolicy: 'no-referrer' }} sx={{ width: 72, height: 72, bgcolor: 'primary.lighter', color: 'primary.darker', fontWeight: 600 }}>
-        {initials || '—'}
-      </Avatar>
-      <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-        <Typography variant="h3" component="h2">{student.name || noData}</Typography>
-        <Typography variant="subtitle2" color="text.secondary">
-          {student.no ? `No ${student.no} · ` : ''}No. Induk {student.enrollment || 'belum tercatat'}
+    <Box sx={{
+      display: 'grid', alignItems: 'start', gap: { xs: 2, sm: 3 },
+      gridTemplateColumns: { xs: '96px minmax(0, 1fr)', sm: '120px minmax(0, 1fr)', md: '150px minmax(0, 1fr)' },
+    }}>
+      <StudentPhoto key={photoSrc ?? 'unavailable'} src={photoSrc} name={student.name} />
+      <Stack spacing={{ xs: 1, sm: 1.5 }} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <Typography variant="h3" component="h2" sx={{ fontSize: { xs: '1.125rem', sm: '1.5rem', md: '1.75rem' } }}>
+          {student.name || noData}
         </Typography>
-        {cohort && <Typography variant="subtitle2">{cohort}</Typography>}
-        {photo.href && (
-          <Stack data-no-print direction="row" gap={1} flexWrap="wrap" sx={{ mt: 0.5 }}>
-            {photo.preview && !preview && <Button size="small" onClick={() => setPreview(true)}>Pratinjau foto</Button>}
-            <Button size="small" component="a" href={photo.href} target="_blank" rel="noopener noreferrer">Buka foto sumber</Button>
-          </Stack>
-        )}
-      </Box>
-    </Stack>
+        <Details entries={entries} optional={optional} />
+      </Stack>
+    </Box>
   </Panel>;
 }
 
-function Summary({ student }: { student: TrackedStudent }) {
+function Summary({ student, teacher }: { student: TrackedStudent; teacher: boolean }) {
   const statuses: Entry[] = [
     ['Kelulusan', student.graduation], ['Keuangan', student.finance], ['Dokumen', student.documents.status],
     ['OJT', student.ojtStatus], ['Placement', student.placementStatus],
   ];
   return <Panel title="Ringkasan status">
     <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(5, minmax(0, 1fr))' } }}>
-      {statuses.map(([label, value]) => (
+      {statuses.filter(([label]) => !teacher || label !== 'Keuangan').map(([label, value]) => (
         <Box key={label} sx={{ minWidth: 0, border: 1, borderColor: 'divider', borderRadius: 2, p: 1.25 }}>
           <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.75 }}>{label}</Typography>
           <StatusBadge value={value || noData} />
@@ -178,7 +185,9 @@ function Documents({ documents }: { documents: TrackedStudent['documents'] }) {
   </Panel>;
 }
 
-function ProfileContent({ student, canPrint }: { student: TrackedStudent; canPrint: boolean }) {
+function ProfileContent({ student, onPrint, teacher, photoSrc }: {
+  student: TrackedStudent; onPrint?: () => void; teacher: boolean; photoSrc?: string;
+}) {
   const profile = student.profile, intake = student.linked[tabs.students];
   const ojt = student.linked[tabs.ojt], placement = student.linked[tabs.placement];
   const registration = field(intake, 'Timestamp');
@@ -186,11 +195,11 @@ function ProfileContent({ student, canPrint }: { student: TrackedStudent; canPri
   const owner = field(profile, 'Penanggung Jawab', 'PIC');
   const followUp = field(profile, 'Tindak Lanjut');
   return <Stack data-tracking-print spacing={3}>
-    <Identity student={student} canPrint={canPrint} />
-    <Summary student={student} />
+    <Identity student={student} onPrint={onPrint} teacher={teacher} photoSrc={photoSrc} />
+    <Summary student={student} teacher={teacher} />
     <Journey student={student} />
     <Panel title="Data Siswa">
-      <Details entries={[
+      <Details entries={teacher ? [['Asal sekolah', student.school], ['Status kelulusan', student.graduation]] : [
         ['Asal sekolah', student.school], ['Tempat lahir', fallback('Tempat', 'Tempat Lahir')],
         ['Tanggal lahir', fallback('Tanggal Lahir')], ['Tinggi badan', fallback('Tinggi Badan')],
         ['Berat badan', fallback('Berat Badan')], ['Status kelulusan', student.graduation], ['Status keuangan', student.finance],
@@ -225,7 +234,7 @@ function ProfileContent({ student, canPrint }: { student: TrackedStudent; canPri
         ['Mulai bekerja', field(placement, 'Tanggal Mulai Bekerja')], ['Keterangan', field(placement, 'Keterangan')],
       ]} />
     </Panel>
-    <Panel title="Perlu tindak lanjut" description={student.attention.length ? `${student.attention.length} temuan` : undefined}>
+    {!teacher && <Panel title="Perlu tindak lanjut" description={student.attention.length ? `${student.attention.length} temuan` : undefined}>
       {student.attention.length ? (
         <Stack divider={<Divider />} spacing={1.5}>
           {student.attention.map((issue, i) => (
@@ -241,24 +250,49 @@ function ProfileContent({ student, canPrint }: { student: TrackedStudent; canPri
         </Stack>
       ) : <Typography variant="subtitle2">Tidak ada temuan berdasarkan data yang tersedia.</Typography>}
       {(owner || followUp) && <Box sx={{ mt: 2 }}><Details entries={[]} optional={[['Penanggung jawab', owner], ['Tindak lanjut tercatat', followUp]]} /></Box>}
-    </Panel>
-    <Panel title="Riwayat aktivitas">
+    </Panel>}
+    {!teacher && <Panel title="Riwayat aktivitas">
       {registration
         ? <Details entries={[[registration, 'Pendataan siswa']]} optional={[[ 'Petugas', field(intake, 'Petugas')], ['Keterangan', field(intake, 'Keterangan')]]} />
         : <Typography variant="subtitle2">Sumber data belum menyediakan riwayat aktivitas untuk profil ini.</Typography>}
-    </Panel>
+    </Panel>}
   </Stack>;
 }
 
 const origins = [paths.tracking, paths.reports, paths.attention];
 
 export default function StudentProfile() {
-  const { data, loading, sourceError } = useWorkspace();
+  const { user, data, loading, sourceError, authorizeExport, refreshAccess } = useWorkspace();
   const { byId } = useTracking();
   const { studentId } = useParams();
   const { state } = useLocation();
-  const student = studentId ? byId.get(studentId) : undefined;
-  const pathname = origins.includes(state?.returnPath) ? state.returnPath : paths.tracking;
+  const remote = user?.provider === 'supabase';
+  const teacher = user?.role === 'TEACHER';
+  const scope = user?.accessRevision;
+  const [detail, setDetail] = useState<{ id: string; scope?: string; student?: TrackedStudent; error?: string }>();
+  useEffect(() => {
+    if (!remote || !studentId) return;
+    let active = true;
+    api<SheetData>('/api/students/' + encodeURIComponent(studentId)).then(response => {
+      if (!active) return;
+      if (response.viewer?.accessRevision !== scope) {
+        setDetail({ id: studentId, scope, error: 'Cakupan akses berubah.' });
+        void refreshAccess();
+        return;
+      }
+      setDetail({ id: studentId, scope, student: buildTracking(response).students[0] });
+    }).catch(error => {
+      if (active) setDetail({ id: studentId, scope, error: error instanceof Error ? error.message : 'Profil belum dapat dimuat.' });
+      void refreshAccess();
+    });
+    return () => { active = false; };
+  }, [remote, studentId, scope, refreshAccess, data.scopeRevision]);
+  const current = detail && detail.id === studentId && detail.scope === scope ? detail : undefined;
+  const student = remote ? current?.student : studentId ? byId.get(studentId) : undefined;
+  const photoSrc = studentId && student && !teacher && canUse(user, 'students') && Object.hasOwn(student.profile, 'Foto')
+    ? '/api/students/' + encodeURIComponent(studentId) + '/photo' : undefined;
+  const pending = remote ? !current : loading && !data.fetchedAt;
+  const pathname = origins.includes(state?.returnPath) && allowsRoute(user, state.returnPath) ? state.returnPath : paths.tracking;
   const search = typeof state?.returnSearch === 'string' && state.returnSearch.startsWith('?') ? state.returnSearch : '';
   return <>
     <GlobalStyles styles={{
@@ -276,10 +310,13 @@ export default function StudentProfile() {
         <Button component={Link} to={{ pathname, search }} variant="outlined">Kembali ke daftar</Button>
       } />
     </Box>
-    {loading && !data.fetchedAt ? <TableLoading />
-      : student ? <ProfileContent key={student.id} student={student} canPrint={Boolean(data.fetchedAt && !sourceError)} />
+    {pending ? <TableLoading />
+      : student && !(remote && sourceError) ? <ProfileContent key={studentId} student={student} teacher={teacher} photoSrc={photoSrc}
+        onPrint={canUse(user, 'reports', 'export') && data.fetchedAt && !sourceError ? async () => {
+          if (await authorizeExport()) window.print();
+        } : undefined} />
       : <Panel title="Detail siswa"><EmptyState
         title={sourceError && !data.fetchedAt ? 'Profil belum dapat dimuat' : 'Profil tidak ditemukan'}
-        description="Periksa daftar siswa. Profil tanpa kunci unik tidak dapat dibuka melalui tautan detail." /></Panel>}
+        description={current?.error || 'Periksa daftar siswa. Profil tanpa kunci unik tidak dapat dibuka melalui tautan detail.'} /></Panel>}
   </>;
 }

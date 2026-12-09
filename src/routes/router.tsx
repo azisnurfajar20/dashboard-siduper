@@ -4,6 +4,7 @@ import App from '../App.tsx';
 import AuthLayout from 'layouts/auth-layout';
 import PageLoader from 'components/loading/PageLoader';
 import SignIn from 'pages/authentication/SignIn';
+import { ForgotPassword, ResetPassword } from 'pages/authentication/Recovery';
 import Page404 from 'pages/errors/Page404';
 import { WorkspaceLayout } from 'siduper/Workspace';
 import { tabs } from 'siduper/data';
@@ -17,6 +18,8 @@ const SourcePage = lazy(() => import('siduper/Operations').then(module => ({ def
 const Reports = lazy(() => import('siduper/Reports'));
 const Tracking = lazy(() => import('siduper/tracking/TrackingList'));
 const StudentProfile = lazy(() => import('siduper/tracking/StudentProfile'));
+const Administration = lazy(() => import('pages/access/Administration'));
+const AccountProfile = lazy(() => import('pages/access/AccountProfile'));
 
 export default createBrowserRouter([{
   element: <App />,
@@ -35,9 +38,19 @@ export default createBrowserRouter([{
         { path: paths.idCard, element: <IdCardPage /> },
         { path: paths.reports, element: <Reports /> },
         { path: paths.status, element: <SourcePage /> },
+        { path: paths.manageUsers, element: <Administration module="users" /> },
+        { path: paths.manageSchools, element: <Administration module="schools" /> },
+        { path: paths.managePermissions, element: <Administration module="permissions" /> },
+        { path: paths.audit, element: <Administration module="audit" /> },
+        { path: paths.settings, element: <Administration module="settings" /> },
+        { path: paths.profile, element: <AccountProfile /> },
       ],
     },
-    { element: <AuthLayout />, children: [{ path: paths.signin, element: <SignIn /> }] },
+    { element: <AuthLayout />, children: [
+      { path: paths.signin, element: <SignIn /> },
+      { path: paths.forgot, element: <ForgotPassword /> },
+      { path: paths.reset, element: <ResetPassword /> },
+    ] },
     { path: '*', element: <Page404 /> },
   ],
 }]);
