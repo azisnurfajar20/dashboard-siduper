@@ -5,15 +5,20 @@ const defaultTabs = { users: 'USERS', roles: 'ROLES', schools: 'SCHOOLS', permis
 const spreadsheetPattern = /^[\w-]{10,200}$/;
 const isFile = value => typeof value === 'string' && value.trim().length > 0;
 
-export function authConfig(env = process.env) {
-  const provider = env.AUTH_PROVIDER || 'local';
-  if (!['local', 'supabase'].includes(provider)) throw new Error('AUTH_PROVIDER harus local atau supabase.');
-  const serverless = env.VERCEL === '1';
+export function localApiListener(env = process.env) {
   const port = Number(env.PORT || 3001);
   const host = env.HOST || '127.0.0.1';
   if (!['127.0.0.1', 'localhost'].includes(host) || !Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error('Listener lokal SIDUPER hanya dapat dijalankan pada loopback.');
   }
+  return { host, port };
+}
+
+export function authConfig(env = process.env) {
+  const provider = env.AUTH_PROVIDER || 'local';
+  if (!['local', 'supabase'].includes(provider)) throw new Error('AUTH_PROVIDER harus local atau supabase.');
+  const serverless = env.VERCEL === '1';
+  const { host, port } = localApiListener(env);
   const origin = env.APP_ORIGIN || `http://127.0.0.1:${port}`;
   let appUrl;
   try {
