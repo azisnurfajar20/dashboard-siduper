@@ -149,7 +149,7 @@ export async function createApp({ config, sheets, photos, directory, supabase, a
   installAdmin(app, { directory, supabase, requireAuth, audit, config, sheets });
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
   if (html) {
-    app.get('/{*path}', (_req, res) => res.type('html').send(html));
+    app.get('/{*path}', (_req, res) => res.set('Cache-Control', 'no-cache').type('html').send(html));
   } else if (serveFrontend) {
     const dist = path.join(root, config.serverless ? 'public' : 'dist');
     if (!config.serverless) app.use(express.static(dist, { index: false, dotfiles: 'deny' }));

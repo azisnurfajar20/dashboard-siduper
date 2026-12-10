@@ -1,11 +1,22 @@
 import express from 'express';
-import frontend from './server/frontend.generated.mjs';
+import { fileURLToPath } from 'node:url';
+import frontend, { assets } from './server/frontend.generated.mjs';
 import { configuredApp } from './server/bootstrap.mjs';
 import { SiduperConfigError } from './server/access/config.mjs';
 
 const app = express();
 const startupMessage = 'Konfigurasi deployment SIDUPER belum siap.';
 app.disable('x-powered-by');
+app.get('/assets{/*name}', (req, res, next) => {
+  const asset = assets.get(req.params.name?.join('/'));
+  if (!asset) return res.status(404).type('text').send('Aset tidak ditemukan.');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.sendFile(fileURLToPath(asset), { maxAge: '1y', immutable: true }, error => {
+    if (!error) return;
+    if (res.headersSent) return next(error);
+    res.status(error.status || 500).type('text').send('Aset tidak dapat dimuat.');
+  });
+});
 let ready;
 app.use(async (req, res, next) => {
   try {
