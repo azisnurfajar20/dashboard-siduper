@@ -81,7 +81,17 @@ test('environment validation and encrypted token storage', async () => {
   assert.throws(() => authConfig({ ...env, SUPABASE_URL: 'http://auth.example.test' }), /SUPABASE_URL/);
   assert.throws(() => authConfig({ ...env, VERCEL: '1' }), /SUPABASE_SERVICE_ROLE_KEY/);
   assert.throws(() => authConfig({ ...env, AUTH_PROVIDER: 'wrong' }), /AUTH_PROVIDER/);
+  assert.throws(() => authConfig({ ...env, HOST: '0.0.0.0' }), /Listener lokal SIDUPER/);
   assert.equal(authConfig(env).provider, 'supabase');
+  const serverless = authConfig({
+    ...env, VERCEL: '1', HOST: '0.0.0.0', PORT: '80',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-tests', APP_ORIGIN: env.APP_ORIGIN + '/',
+  });
+  assert.equal(serverless.origin, env.APP_ORIGIN);
+  assert.equal(serverless.serverless, true);
+  await assert.rejects(googleCredentials({ GOOGLE_SERVICE_ACCOUNT_JSON: 'invalid-json-fixture' }), {
+    message: 'GOOGLE_SERVICE_ACCOUNT_JSON harus berisi JSON service account yang valid.',
+  });
   assert.equal((await googleCredentials({ GOOGLE_SERVICE_ACCOUNT_EMAIL: 'qa@example.test', GOOGLE_PRIVATE_KEY: 'first\\nnext' })).private_key, 'first\nnext');
   const encryption = tokenBox(env.SESSION_SECRET), secret = { access: 'TOKEN_TEST', refresh: 'REFRESH_TEST' };
   const sealed = encryption.seal(secret);
