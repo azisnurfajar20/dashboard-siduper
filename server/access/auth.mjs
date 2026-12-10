@@ -4,7 +4,6 @@ import { hashPassword, passwordFingerprint, readUsers, verifyPassword } from '..
 import { accessError, norm, permissionSet, roleId } from './permissions.mjs';
 import { day, tokenBox } from './storage.mjs';
 
-const deny = 'Username atau kata sandi tidak valid.';
 const recoveryReceipt = 'Jika akun aktif ditemukan, instruksi reset akan dikirim melalui email.';
 const generic = 'Sesi tidak tersedia. Silakan masuk kembali.';
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -112,16 +111,17 @@ export async function installAuth(app, { config, directory, supabase, audit, now
 
   app.post('/api/auth/login', loginLimit, async (req, res) => {
     const began = now();
-    const username = typeof (req.body?.username ?? req.body?.email) === 'string' ? norm(req.body.username ?? req.body.email) : '';
+    const login = req.body?.username ?? req.body?.email;
+    const identifier = typeof login === 'string' ? norm(login) : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     async function rejected() {
       if (!isLocal) await wait(Math.max(0, 650 - (now() - began)));
-      res.status(401).json({ error: deny });
+      res.status(401).json({ error: isLocal ? 'Email atau kata sandi tidak valid.' : 'Username, email, atau kata sandi tidak valid.' });
     }
-    if (!username || username.length > 254 || !password || password.length > 256) return rejected();
+    if (!identifier || identifier.length > 254 || !password || password.length > 256) return rejected();
     if (isLocal) {
       const users = await readUsers(config.usersFile, true);
-      const row = users.find(user => norm(user.email) === username);
+      const row = users.find(user => norm(user.email) === identifier);
       const valid = await verifyPassword(password, row?.passwordHash || dummyHash);
       if (!row || !valid) return rejected();
       await sessionOp(req.session, 'regenerate');
@@ -130,7 +130,7 @@ export async function installAuth(app, { config, directory, supabase, audit, now
       return res.json({ user: publicPrincipal(localPrincipal(row)) });
     }
     const snapshot = await directory.read();
-    const profile = snapshot.byUsername(username);
+    const profile = identifier.includes('@') ? snapshot.byEmail(identifier) : snapshot.byUsername(identifier);
     if (!profile) return rejected();
     let tokens, remote;
     try {

@@ -82,6 +82,7 @@ export function directorySnapshot(tables) {
   return {
     tables, users, schools, listedRoles, rules, schoolFor, lookupRole,
     byUsername: username => resolve(unique(users, row => norm(row.USERNAME) === norm(username))),
+    byEmail: email => resolve(unique(users, row => norm(row.EMAIL) === norm(email))),
     byAuthId: id => resolve(unique(users, row => norm(row.AUTH_USER_ID) === norm(id))),
   };
 }

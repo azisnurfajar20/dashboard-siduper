@@ -49,7 +49,7 @@ const SignIn = () => {
         <Typography variant="subtitle2" sx={{ mt: 1 }}>Gunakan akun internal untuk mengakses data siswa.</Typography>
         <Box component="form" sx={{ mt: 3 }} onSubmit={handleSubmit} aria-busy={busy}>
           <Stack spacing={2.5}>
-            <TextField label={provider === 'supabase' ? 'Username' : 'Email'} name="username"
+            <TextField label={provider === 'supabase' ? 'Username atau email' : 'Email'} name="username"
               type={provider === 'supabase' ? 'text' : 'email'} autoComplete="username" fullWidth required disabled={busy} />
             <PasswordTextField label="Kata sandi" name="password" autoComplete="current-password" fullWidth required disabled={busy} />
             {provider === 'supabase' && (

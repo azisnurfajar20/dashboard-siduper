@@ -49,11 +49,15 @@ function fakeDirectory(userRows = profiles, permissionRows, schoolRows = schools
 
 test('header mapping, duplicate username/email, and ambiguous schools fail closed', () => {
   assert.equal(fakeDirectory().byUsername('  TEACHER ')?.schoolName, schoolA);
+  assert.equal(fakeDirectory().byEmail('  TEACHER@EXAMPLE.TEST ')?.schoolName, schoolA);
   assert.equal(fakeDirectory().byUsername('inactive'), undefined);
+  assert.equal(fakeDirectory().byEmail(email('inactive')), undefined);
   for (const index of [0,4]) {
     const another = [...profiles[4]];
     another[index] = profiles[3][index];
-    assert.equal(fakeDirectory([...profiles.slice(0,4), another]).byUsername('teacher'), undefined);
+    const directory = fakeDirectory([...profiles.slice(0,4), another]);
+    assert.equal(directory.byUsername('teacher'), undefined);
+    assert.equal(directory.byEmail(email('teacher')), undefined);
   }
   assert.equal(fakeDirectory(profiles, undefined, [...schools, ['', 'ACTIVE', '  smk uji 1  ', 'SCH3']]).byUsername('teacher'), undefined);
   assert.equal(fakeDirectory(profiles, undefined, schools.slice(0,1)).byUsername('teacher'), undefined);
@@ -214,6 +218,9 @@ test('Express rejects unauthorized access and scopes each account against curren
     sessions[name] = app;
   }
   const teacher = sessions.teacher, staff = sessions.staff, admin = sessions.admin;
+  const emailLogin = await agent().login('  TEACHER@EXAMPLE.TEST  ');
+  assert.equal(emailLogin.status, 200);
+  assert.deepEqual(emailLogin.data.user, (await teacher.request('/api/auth/session')).data.user);
   assert.equal((await sessions.root.request('/api/admin/users')).status, 200);
   assert.equal((await admin.request('/api/admin/users')).status, 403);
   assert.equal((await teacher.request('/api/admin/users')).status, 403);
