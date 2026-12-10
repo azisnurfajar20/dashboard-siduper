@@ -16,6 +16,7 @@
     "create-user": "node scripts/create-user.mjs",
     "typecheck": "tsc --noEmit",
     "test:tracking": "node --experimental-transform-types --test scripts/tracking.test.mjs",
+    "test:dashboard": "node --experimental-transform-types --test scripts/dashboard.test.mjs",
     "test:access": "node --test scripts/access.test.mjs",
     "test:photo": "node --test scripts/student-photo.test.mjs"
   },

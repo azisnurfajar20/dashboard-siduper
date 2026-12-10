@@ -33,6 +33,12 @@ import shieldAccount from '@iconify-icons/mdi/shield-account-outline';
 import chevronLeft from '@iconify-icons/mdi/chevron-left';
 import chevronRight from '@iconify-icons/mdi/chevron-right';
 import close from '@iconify-icons/mdi/close';
+import silverwareForkKnife from '@iconify-icons/mdi/silverware-fork-knife';
+import chefHat from '@iconify-icons/mdi/chef-hat';
+import broom from '@iconify-icons/mdi/broom';
+import coffee from '@iconify-icons/mdi/coffee';
+import bakery from '@iconify-icons/mdi/bakery';
+import arrowRight from '@iconify-icons/mdi/arrow-right';
 
 const localIcons = {
   'mdi:account-school-outline': accountSchool,
@@ -67,6 +73,12 @@ const localIcons = {
   'mdi:chevron-left': chevronLeft,
   'mdi:chevron-right': chevronRight,
   'mdi:close': close,
+  'mdi:silverware-fork-knife': silverwareForkKnife,
+  'mdi:chef-hat': chefHat,
+  'mdi:broom': broom,
+  'mdi:coffee': coffee,
+  'mdi:bakery': bakery,
+  'mdi:arrow-right': arrowRight,
 };
 
 const IconifyIcon = ({ icon, ...rest }: BoxProps & { icon: string }) => (
