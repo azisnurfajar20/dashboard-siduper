@@ -6,6 +6,7 @@ import { createSupabase } from './access/supabase.mjs';
 import { createAudit, createDatabase, directoryWriteLock, persistentSessionStore } from './access/storage.mjs';
 import { createSheetsService } from './sheets.mjs';
 import { createPhotoService } from './photos.mjs';
+import { createStudentFolderService } from './id-card.mjs';
 
 loadDotenv({ path: ['.env.local', '.env'], quiet: true });
 
@@ -24,7 +25,8 @@ export async function configuredApp(env = process.env, html) {
     supabase = createSupabase(config);
   }
   const app = await createApp({
-    config, sheets, photos: createPhotoService({ credentials }), directory, supabase, html,
+    config, sheets, photos: createPhotoService({ credentials }),
+    folders: createStudentFolderService({ credentials, folderId: env.GOOGLE_DRIVE_STUDENT_FOLDER_ID }), directory, supabase, html,
     audit: createAudit({ sessionDir: config.sessionDir, database }),
     sessionStore: database ? persistentSessionStore(database) : undefined,
   });

@@ -129,3 +129,13 @@ export function schoolCounts(raw, schools) {
     studentCount: school.mapping === 'valid' ? rows.filter(row => validForSchool(row, { schoolId: school.id, schoolName: school.name })).length : null,
   }));
 }
+
+// Private server projection for the ID Card endpoint. Keep actual row numbers solely for the
+// existing photo identity check; only cardStudents' explicit fields reach the browser.
+export function scopedIdCardProfiles(raw, user) {
+  const sheet = raw.sheets?.[masterTab] ?? { headers: [], records: [] };
+  if (!can(user, 'id-card')) return { headers: sheet.headers, records: [] };
+  if (user.role !== 'TEACHER') return sheet;
+  const index = byKey(sheet.records, 'No');
+  return { ...sheet, records: sheet.records.filter(row => validForSchool(row, user) && index.get(key(row.No))?.length === 1) };
+}

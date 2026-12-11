@@ -13,7 +13,7 @@ import paths from './paths';
 const Dashboard = lazy(() => import('pages/dashboard/Dashboard'));
 const StudentPage = lazy(() => import('siduper/Operations').then(module => ({ default: module.StudentPage })));
 const ProcessPage = lazy(() => import('siduper/Operations').then(module => ({ default: module.ProcessPage })));
-const IdCardPage = lazy(() => import('siduper/Operations').then(module => ({ default: module.IdCardPage })));
+const IdCardPage = lazy(() => import('siduper/id-card/IdCardPage'));
 const SourcePage = lazy(() => import('siduper/Operations').then(module => ({ default: module.SourcePage })));
 const Reports = lazy(() => import('siduper/Reports'));
 const Tracking = lazy(() => import('siduper/tracking/TrackingList'));

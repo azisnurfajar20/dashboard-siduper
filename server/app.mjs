@@ -14,6 +14,7 @@ import { can, tabModules, accessError, requirePermission } from './access/permis
 import { scopedStudentData, studentSnapshot } from './access/student-scope.mjs';
 import { readUsers } from './users.mjs';
 import { TAB_DEFINITIONS } from './sheets.mjs';
+import { installIdCards } from './id-card.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dataModules = ['dashboard','tracking','attention','students','documents','ojt','placement','id-card','reports'];
@@ -35,7 +36,7 @@ const writeMessage = {
   STUDENT_HAS_LINKED_RECORDS: 'Profil masih dipakai oleh catatan Placement, OJT, atau Dokumen. Hapus catatan terkait terlebih dahulu.',
 };
 
-export async function createApp({ config, sheets, photos, directory, supabase, audit, sessionStore, now, html, serveFrontend = process.env.NODE_ENV === 'production' }) {
+export async function createApp({ config, sheets, photos, folders, directory, supabase, audit, sessionStore, now, html, serveFrontend = process.env.NODE_ENV === 'production' }) {
   if (config.provider === 'local') await readUsers(config.usersFile, true);
   if (!sessionStore) {
     await mkdir(config.sessionDir, { recursive: true });
@@ -69,6 +70,7 @@ export async function createApp({ config, sheets, photos, directory, supabase, a
   }));
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   const { requireAuth, publicPrincipal } = await installAuth(app, { config, directory, supabase, audit, now });
+  installIdCards(app, { config, sheets, photos, folders, requireAuth, publicPrincipal });
   const allowedData = (req, res, next) => dataModules.some(module => can(req.user, module)) ? next()
     : res.status(403).json({ error: 'Anda tidak memiliki izin membaca data siswa.' });
 

@@ -245,15 +245,6 @@ export function ProcessPage({ tab, title, description }: { tab: Tab; title: stri
   return <><PageHeading title={title} description={description} /><SheetTable tab={tab} canManage /></>;
 }
 
-export function IdCardPage() {
-  return <>
-    <PageHeading title="ID Card" />
-    <Panel title="Design ID Card Karsis">
-      <EmptyState title="Template kartu belum terpetakan" description="Tab desain belum menyediakan header untuk menentukan format kartu siswa." />
-    </Panel>
-  </>;
-}
-
 export function SourcePage() {
   const { data, loading, load, sourceError } = useWorkspace();
   const connected = data.status?.connection === 'connected' && !sourceError;
