@@ -204,9 +204,9 @@ function ProfileContent({ student, onPrint, teacher, photoSrc }: {
         ['Tanggal lahir', fallback('Tanggal Lahir')], ['Tinggi badan', fallback('Tinggi Badan')],
         ['Berat badan', fallback('Berat Badan')], ['Status kelulusan', student.graduation], ['Status keuangan', student.finance],
       ]} optional={[
-        ['Jenis kelamin', fallback('Jenis Kelamin')], ['Usia di Sheet', fallback('Usia')], ['Asal daerah', field(profile, 'Asal Daerah')],
+        ['Jenis kelamin', fallback('Jenis Kelamin')], ['Usia', fallback('Usia')], ['Asal daerah', field(profile, 'Asal Daerah')],
         ['Program pendidikan', student.program], ['Angkatan', student.year], ['Batch', student.batch],
-        ['Status siswa di Sheet', student.studentStatus], ['No. handphone', fallback('No. Handphone')], ['English Grade', field(profile, 'English Grade')],
+        ['Status Siswa', student.studentStatus], ['No. handphone', fallback('No. Handphone')], ['English Grade', field(profile, 'English Grade')],
         ['Keterangan pendataan', field(intake, 'Keterangan')],
       ]} />
     </Panel>
