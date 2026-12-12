@@ -75,7 +75,9 @@ export function matchStudentFolder(student, students, entries) {
   const exactNumber = entries.filter(entry => key(entry.name) === key(student.studentNumber) ||
     key(entry.name) === key(student.studentNumber + ' ' + student.name));
   let candidates = exactNumber.length ? exactNumber : entries.filter(entry => key(entry.name) === key(student.name));
-  candidates = candidates.filter(entry => !entry.batch || batchKey(entry.batch) === batchKey(student.batch));
+  // Global cohort codes (XLIII, LI, etc.) are not annual GELOMBANG I/II.
+  const annualBatch = /^[1-5]$/.test(batchKey(student.batch));
+  candidates = candidates.filter(entry => !entry.batch || !annualBatch || batchKey(entry.batch) === batchKey(student.batch));
   if (!exactNumber.length && peers.length !== 1) return '';
   if (candidates.length !== 1) return '';
   return 'https://drive.google.com/drive/folders/' + candidates[0].id;

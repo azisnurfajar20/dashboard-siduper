@@ -93,11 +93,11 @@ const column = number => {
   return result;
 };
 
-export function createDirectory({ spreadsheetId, tabs, credentials, auth, writeLock = work => work() }) {
+export function createDirectory({ spreadsheetId, tabs, credentials, auth, writeLock = work => work(), now = () => Date.now() }) {
   const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + spreadsheetId;
   const api = auth ?? new JWT({ email: credentials.client_email, key: credentials.private_key, scopes: ['https://www.googleapis.com/auth/spreadsheets'] });
   const request = (url, method = 'GET', data) => api.request({ url, method, data, retry: false, timeout: 15000 });
-  let reading, queue = Promise.resolve();
+  let reading, cached, queue = Promise.resolve();
   async function load() {
     let meta, values;
     try {
@@ -113,11 +113,18 @@ export function createDirectory({ spreadsheetId, tabs, credentials, auth, writeL
       return directorySnapshot(Object.fromEntries(kinds.map((kind, index) => [kind, parseTable(kind, values[index]?.values)])));
     } catch (error) {
       if (error.code === 'DIRECTORY_SCHEMA') throw error;
-      throw accessError(503, 'User Management Google Sheets tidak dapat diverifikasi.', 'DIRECTORY_UNAVAILABLE');
+      const status = Number(error.response?.status || error.status);
+      const messages = {
+        429: 'Kuota baca Google Sheets sementara tercapai. Tunggu sekitar satu menit lalu coba lagi.',
+        403: 'Akses akun layanan ke Google Sheet User Management ditolak. Periksa izin Viewer dan Sheets API.',
+        404: 'Google Sheet User Management tidak ditemukan. Periksa GOOGLE_SHEETS_USER_SPREADSHEET_ID dan izin akun layanan.',
+      };
+      throw accessError(503, messages[status] || 'User Management Google Sheets tidak dapat diverifikasi. Coba lagi setelah koneksi pulih.', 'DIRECTORY_UNAVAILABLE');
     }
   }
   const read = () => {
-    reading ??= load().finally(() => { reading = undefined; });
+    if (cached && now() - cached.at < 5000) return Promise.resolve(cached.value);
+    reading ??= load().then(value => { cached = { value, at: now() }; return value; }).catch(error => { cached = undefined; throw error; }).finally(() => { reading = undefined; });
     return reading;
   };
   const locked = action => {
@@ -126,6 +133,7 @@ export function createDirectory({ spreadsheetId, tabs, credentials, auth, writeL
     return next;
   };
   async function save(snapshot, kind, rowNumber, values) {
+    cached = undefined;
     const headers = snapshot.tables[kind]?.headers;
     if (!headers) throw accessError(409, `Siapkan tab ${tabs[kind]} sebelum menyimpan.`);
     try {
@@ -140,6 +148,7 @@ export function createDirectory({ spreadsheetId, tabs, credentials, auth, writeL
         if (data.length) await request(base + '/values:batchUpdate', 'POST', { valueInputOption: 'RAW', data });
       }
     } catch { throw accessError(503, 'Perubahan User Management belum dapat dikonfirmasi. Periksa izin tulis dan sinkronisasi.', 'DIRECTORY_WRITE'); }
+    finally { cached = undefined; }
   }
   return { read, save, locked };
 }

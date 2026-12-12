@@ -1,6 +1,6 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import frontend, { assets } from './server/frontend.generated.mjs';
+import frontend, { assets, cardTemplate } from './server/frontend.generated.mjs';
 import { configuredApp } from './server/bootstrap.mjs';
 import { SiduperConfigError } from './server/access/config.mjs';
 
@@ -15,6 +15,12 @@ app.get('/assets{/*name}', (req, res, next) => {
     if (!error) return;
     if (res.headersSent) return next(error);
     res.status(error.status || 500).type('text').send('Aset tidak dapat dimuat.');
+  });
+});
+app.get('/id-card/template.png', (req, res) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.sendFile(fileURLToPath(cardTemplate), { maxAge: 0 }, error => {
+    if (error && !res.headersSent) res.status(404).type('text').send('Template belum dikonfigurasi.');
   });
 });
 let ready;

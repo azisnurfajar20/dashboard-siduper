@@ -16,6 +16,7 @@ const files = names.map(name => {
 });
 await writeFile(new URL('server/frontend.generated.mjs', root), [
   `export default ${JSON.stringify(html)};`,
+  'export const cardTemplate = new URL("../dist/id-card/template.png", import.meta.url);',
   'export const assets = new Map([',
   ...files,
   ']);',
