@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import QRCode from 'qrcode';
 import { addYear, calendarDate, cloneLayout, defaultLayout, englishDate, fileName, fitText, issueDate, parseLayout } from '../src/siduper/id-card/layout.ts';
 import { createPdf, generateBatch, pngWithDpi } from '../src/siduper/id-card/exports.ts';
-import { renderCard } from '../src/siduper/id-card/renderer.ts';
+import { drawDirectorTitle, renderCard } from '../src/siduper/id-card/renderer.ts';
 
 test('English calendar dates and ordinals are stable across time zones and leap years', () => {
   assert.equal(englishDate('2007-04-08'), 'April 8, 2007');
@@ -59,11 +59,21 @@ test('PNG resolution metadata matches 300/600 DPI and does not accumulate chunks
 
 test('filenames preserve student identity and remove path characters', () => {
   assert.equal(fileName({ name: 'Ayu / Natalia', studentNumber: '0012' }, 'png'), 'ID-CARD-Ayu-Natalia-0012.png');
+  assert.equal(fileName({ name: 'Ayu Natalia', studentNumber: '3181', displayStudentNumber: '26-MGK-L-3181' }, 'png'), 'ID-CARD-Ayu-Natalia-26-MGK-L-3181.png');
   assert.ok(!fileName({ name: '../<Ayu>', studentNumber: '12:34' }, 'pdf').includes('/'));
 });
 
+test('Director title is placed above the signature using the reference card coordinates', () => {
+  const calls = [];
+  const context = { fillText: (...args) => calls.push(args) };
+  drawDirectorTitle(context, 2008, 1276);
+  assert.equal(context.fillStyle, '#15105B');
+  assert.equal(context.font, 'italic 20px Arial');
+  assert.deepEqual(calls, [['Director', 1170, 842]]);
+});
+
 test('render rejects missing required data and unsafe photos before browser/network access', async () => {
-  const student = { id: '12', name: 'Ayu', studentNumber: '0012', dateOfBirth: '2007-04-08', department: 'Hospitality', year: '2026', hasPhoto: true, photoUrl: '/api/students/12/photo', qrValue: 'student-12', issues: [] };
+  const student = { id: '12', name: 'Ayu', studentNumber: '0012', displayStudentNumber: '26-MGK-L-0012', dateOfBirth: '2007-04-08', department: 'Hospitality', year: '2026', hasPhoto: true, photoUrl: '/api/students/12/photo', qrValue: 'student-12', issues: [] };
   const settings = { issuedAt: '2026-12-11', expiresAt: '2027-12-11', dpi: 300, widthMm: 85.6 };
   await assert.rejects(renderCard({ ...student, hasPhoto: false }, settings, defaultLayout), /Foto belum tersedia/);
   await assert.rejects(renderCard({ ...student, photoUrl: 'https://example.com/photo.png' }, settings, defaultLayout), /Sumber foto/);

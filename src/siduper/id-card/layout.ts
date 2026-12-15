@@ -81,9 +81,9 @@ export function addYear(value: string): string {
   const day = Math.min(date.getUTCDate(), new Date(Date.UTC(targetYear, month + 1, 0)).getUTCDate());
   return new Date(Date.UTC(targetYear, month, day)).toISOString().slice(0, 10);
 }
-export function fileName(student: { name: string; studentNumber: string }, extension: 'png' | 'pdf'): string {
+export function fileName(student: { name: string; studentNumber: string; displayStudentNumber?: string }, extension: 'png' | 'pdf'): string {
   const safe = (value: string) => value.normalize('NFKC').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim().replace(/[\s.]+/g, '-').slice(0, 100);
-  return 'ID-CARD-' + safe(student.name) + '-' + safe(student.studentNumber) + '.' + extension;
+  return 'ID-CARD-' + safe(student.name) + '-' + safe(student.displayStudentNumber || student.studentNumber) + '.' + extension;
 }
 
 /** Find a font size that fits every word, without ellipses or hidden text. */

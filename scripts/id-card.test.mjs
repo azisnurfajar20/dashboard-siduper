@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import session from 'express-session';
 import { createApp } from '../server/app.mjs';
-import { birthDate, cardStudents, createStudentFolderService, matchStudentFolder } from '../server/id-card.mjs';
+import { birthDate, cardStudentNumber, cardStudents, createStudentFolderService, matchStudentFolder } from '../server/id-card.mjs';
 import { permissionSet } from '../server/access/permissions.mjs';
 
 const rows = [
@@ -15,6 +15,7 @@ const sheet = { headers: Object.keys(rows[0]).filter(key => key !== 'rowNumber')
 test('maps actual headers independently of column position and validates calendar dates', () => {
   const mapped = cardStudents({ ...sheet, headers: [...sheet.headers].reverse() }, 'sheet-one');
   assert.equal(mapped[0].studentNumber, '001');
+  assert.equal(mapped[0].displayStudentNumber, '26-MGK-1-001');
   assert.equal(mapped[0].dateOfBirth, '2007-04-08');
   assert.equal(mapped[0].department, 'Service');
   assert.deepEqual(mapped[0].issues, []);
@@ -26,6 +27,17 @@ test('maps actual headers independently of column position and validates calenda
   const duplicate = cardStudents({ ...sheet, records: [rows[0], { ...rows[1], 'No. Induk': '001' }] });
   assert.ok(duplicate.every(student => student.issues.some(issue => issue.includes('tidak unik'))));
   assert.ok(duplicate.every(student => student.qrValue === ''));
+});
+
+test('card number uses entering year and each student’s batch while preserving the source student number', () => {
+  const letterBatch = { ...rows[0], Batch: 'L', 'No. Induk': '3181' };
+  const [student] = cardStudents({ ...sheet, records: [letterBatch] });
+  assert.equal(student.displayStudentNumber, '26-MGK-L-3181');
+  assert.equal(student.studentNumber, '3181');
+  assert.equal(cardStudentNumber('2026', 'Batch L', '3181'), '26-MGK-L-3181');
+  assert.equal(cardStudentNumber('2022', 'XLIV', '0042'), '22-MGK-XLIV-0042');
+  assert.equal(cardStudentNumber('2026', '', '3181'), '');
+  assert.equal(cardStudentNumber('', 'L', '3181'), '');
 });
 
 test('folder matching fails closed for wrong name, duplicate names, year and batch conflicts', () => {
@@ -109,6 +121,7 @@ test('ID Card API enforces sessions, live permissions, school scope, export perm
   const data = await scoped.json();
   assert.equal(data.students.length, 1);
   assert.equal(data.students[0].studentNumber, '001');
+  assert.equal(data.students[0].displayStudentNumber, '26-MGK-1-001');
   assert.equal(Object.hasOwn(data.students[0], 'rowNumber'), false);
   assert.equal((await get('/induk-002', teacher)).status, 404);
   assert.equal((await get('/induk-002/photo', teacher)).status, 404);

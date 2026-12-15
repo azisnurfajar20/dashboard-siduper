@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { calendarDate, englishDate, fitText, issueDate, parseLayout, referenceWidth } from './layout.ts';
+import { calendarDate, englishDate, fitText, issueDate, parseLayout, referenceHeight, referenceWidth } from './layout.ts';
 import type { CardLayout, CardSettings, CardStudent, ElementKey, LayoutElement, RenderedCard } from './types.ts';
 
 const templateUrl = '/id-card/template.png';
@@ -45,6 +45,7 @@ function validate(student: CardStudent, settings: CardSettings) {
   const missing = [...(student.issues ?? [])];
   if (!student.name.trim()) missing.push('Nama belum tersedia');
   if (!student.studentNumber.trim()) missing.push('Nomor induk belum tersedia');
+  if (!student.displayStudentNumber?.trim()) missing.push('Nomor kartu belum lengkap: Tahun, Batch, dan No. Induk siswa wajib tersedia.');
   if (!calendarDate(student.dateOfBirth)) missing.push('Tanggal lahir belum valid');
   if (!student.department.trim()) missing.push('Program pendidikan belum tersedia');
   if (!student.hasPhoto || !student.photoUrl) missing.push('Foto belum tersedia');
@@ -86,6 +87,14 @@ function drawPhoto(context: CanvasRenderingContext2D, image: HTMLImageElement, e
   context.restore();
 }
 
+export function drawDirectorTitle(context: CanvasRenderingContext2D, width: number, height: number) {
+  context.fillStyle = '#15105B';
+  context.font = 'italic 20px Arial';
+  context.textAlign = 'left';
+  context.textBaseline = 'top';
+  context.fillText('Director', Math.round(585 / referenceWidth * width), Math.round(421 / referenceHeight * height));
+}
+
 export async function renderCard(student: CardStudent, settings: CardSettings, inputLayout: CardLayout,
   options: { signal?: AbortSignal } = {}): Promise<RenderedCard> {
   const { signal } = options;
@@ -107,8 +116,9 @@ export async function renderCard(student: CardStudent, settings: CardSettings, i
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(template, 0, 0, canvas.width, canvas.height);
+  drawDirectorTitle(context, canvas.width, canvas.height);
   const data: Partial<Record<ElementKey, string>> = {
-    name: student.name, studentNumber: student.studentNumber, dateOfBirth: englishDate(student.dateOfBirth), department: student.department,
+    name: student.name, studentNumber: student.displayStudentNumber, dateOfBirth: englishDate(student.dateOfBirth), department: student.department,
     issuedAt: issueDate(settings.issuedAt), expiresAt: 'Valid until ' + englishDate(settings.expiresAt),
   };
   for (const [key, element] of Object.entries(layout.elements) as [ElementKey, LayoutElement][]) {

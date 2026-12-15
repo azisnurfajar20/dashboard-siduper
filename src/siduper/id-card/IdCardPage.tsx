@@ -128,7 +128,7 @@ export default function IdCardPage() {
 
   const filtered = useMemo(() => students.filter(student => {
     const needle = query.trim().toLocaleLowerCase('id');
-    return (!needle || `${student.name} ${student.studentNumber}`.toLocaleLowerCase('id').includes(needle)) &&
+    return (!needle || `${student.name} ${student.studentNumber} ${student.displayStudentNumber}`.toLocaleLowerCase('id').includes(needle)) &&
       (!department || student.department === department) && (!year || student.year === year) &&
       (!photo || student.hasPhoto === (photo === 'yes'));
   }), [students, query, department, year, photo]);
@@ -231,7 +231,7 @@ export default function IdCardPage() {
             <TableHead><TableRow><TableCell padding="checkbox"><Checkbox inputProps={{ 'aria-label': 'Pilih semua siswa hasil filter' }} checked={allFiltered} indeterminate={!allFiltered && filtered.some(student => selectedSet.has(student.id))} disabled={busy} onChange={(_, checked) => setSelected(current => checked ? [...new Set([...current, ...filtered.map(student => student.id)])] : current.filter(id => !filtered.some(student => student.id === id)))} /></TableCell>{['Foto', 'Student Number', 'Nama lengkap', 'Department', 'Angkatan', 'Kelengkapan data', 'Aksi'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
             <TableBody>{displayed.map(student => <TableRow key={student.id} selected={activeId === student.id}>
               <TableCell padding="checkbox"><Checkbox checked={selectedSet.has(student.id)} disabled={busy} inputProps={{ 'aria-label': `Pilih ${student.name}` }} onChange={(_, checked) => changeSelected(student.id, checked)} /></TableCell>
-              <TableCell><Photo key={student.photoUrl} student={student} /></TableCell><TableCell>{student.studentNumber || '—'}</TableCell><TableCell sx={{ minWidth: 180 }}>{student.name || '—'}</TableCell><TableCell>{student.department || '—'}</TableCell><TableCell>{student.year || '—'}</TableCell>
+              <TableCell><Photo key={student.photoUrl} student={student} /></TableCell><TableCell>{student.displayStudentNumber || '—'}</TableCell><TableCell sx={{ minWidth: 180 }}>{student.name || '—'}</TableCell><TableCell>{student.department || '—'}</TableCell><TableCell>{student.year || '—'}</TableCell>
               <TableCell><Chip size="small" color={student.issues.length ? 'warning' : 'success'} label={student.issues.length ? 'Perlu dilengkapi' : 'Data lengkap'} title={student.issues.join('; ')} /></TableCell>
               <TableCell><Button size="small" disabled={busy} onClick={() => setActiveId(student.id)}>Preview</Button></TableCell>
             </TableRow>)}</TableBody>

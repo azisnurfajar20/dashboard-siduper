@@ -32,6 +32,14 @@ function field(row, headers, names) {
   return header ? text(row[header]) : '';
 }
 
+export function cardStudentNumber(year, batch, studentNumber) {
+  const enteringYear = text(year);
+  const batchCode = text(batch).toLocaleUpperCase('en-US').replace(/^(?:BATCH|GEL(?:OMBANG)?)\s*/u, '').trim();
+  const sourceNumber = text(studentNumber);
+  if (!/^(?:19|20)\d{2}$/.test(enteringYear) || !/^[\p{L}\p{N}]+$/u.test(batchCode) || !present(sourceNumber)) return '';
+  return `${enteringYear.slice(-2)}-MGK-${batchCode}-${sourceNumber}`;
+}
+
 export function cardStudents(sheet, namespace = '', identityRows = sheet?.records ?? []) {
   const rows = sheet?.records ?? [], headers = sheet?.headers ?? [];
   const counts = new Map();
@@ -48,6 +56,7 @@ export function cardStudents(sheet, namespace = '', identityRows = sheet?.record
     const department = field(row, headers, ['Jurusan', 'Program Pendidikan']);
     const year = field(row, headers, ['Tahun', 'Angkatan']);
     const batch = field(row, headers, ['Batch', 'Gelombang']);
+    const displayStudentNumber = cardStudentNumber(year, batch, studentNumber);
     const hasPhoto = Boolean(present(field(row, headers, ['Foto'])));
     const uniqueNumber = present(studentNumber) && counts.get('No. Induk:' + norm(studentNumber)) === 1;
     const uniqueNo = present(row.No) && counts.get('No:' + norm(row.No)) === 1;
@@ -55,11 +64,12 @@ export function cardStudents(sheet, namespace = '', identityRows = sheet?.record
     const issues = [];
     if (!present(name)) issues.push('Nama siswa belum tersedia.');
     if (!uniqueNumber) issues.push('Nomor induk belum tersedia atau tidak unik.');
+    if (!displayStudentNumber) issues.push('Nomor kartu belum lengkap: periksa Tahun, Batch, dan No. Induk siswa.');
     if (!dateOfBirth) issues.push('Tanggal lahir kosong atau tidak valid.');
     if (!present(department)) issues.push('Program pendidikan belum tersedia.');
     if (!hasPhoto) issues.push('Foto siswa belum tersedia.');
     const qrValue = uniqueNumber ? 'siduper:student:' + createHash('sha256').update(namespace + '\0' + norm(studentNumber)).digest('hex').slice(0, 32) : '';
-    return { id, name, studentNumber, dateOfBirth, department, year, batch, hasPhoto,
+    return { id, name, studentNumber, displayStudentNumber, dateOfBirth, department, year, batch, hasPhoto,
       photoUrl: '/api/id-card/students/' + encodeURIComponent(id) + '/photo', qrValue, issues };
   });
 }

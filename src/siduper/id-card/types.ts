@@ -4,6 +4,7 @@ export interface CardStudent {
   id: string;
   name: string;
   studentNumber: string;
+  displayStudentNumber: string;
   dateOfBirth: string;
   department: string;
   year: string;
